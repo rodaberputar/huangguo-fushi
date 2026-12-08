@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.animeextension.zh.huangguo
 
+import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -14,6 +15,19 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
+
+/* Short-drama filter */
+
+private class HuangguoCategoryFilter : AnimeFilter.Select<String>(
+    "Kategori",
+    arrayOf(
+        "Semua",
+        "Rekomendasi",
+        "Potensial",
+        "Rating Tertinggi",
+        "Drama Tamat",
+    ),
+)
 
 /**
  * Huangguo short-drama source.
@@ -120,12 +134,84 @@ class Huangguo : AnimeHttpSource() {
         query: String,
         filters: AnimeFilterList,
     ): Request {
-        val q = URLEncoder.encode(query, "UTF-8")
-        return Request.Builder().url(api("/api/search?q=$q&page=$page&size=20"))
-            .headers(headersBuilder().build()).build()
-    }
+        val category = filters
+            .find { it is HuangguoCategoryFilter }
+            ?.let { (it as HuangguoCategoryFilter).state }
+            ?: 0
 
-    override fun searchAnimeParse(response: Response): AnimesPage = listPage(response)
+        val q = URLEncoder.encode(query, "UTF-8")
+
+        val path = when (category) {
+            1 -> "/api/ranks/recommend"
+            2 -> "/api/ranks/potential"
+            3, 4 -> {
+                if (query.isNotBlank()) {
+                    "/api/search?q=$q&page=$page&size=100"
+                } else {
+                    "/api/videos?page=$page&size=100"
+                }
+            }
+            else -> {
+                if (query.isNotBlank()) {
+                    "/api/search?q=$q&page=$page&size=20"
+                } else {
+                    "/api/videos?page=$page&size=20"
+                }
+            }
+        }
+
+        val request = Request.Builder()
+            .url(api(path))
+            .headers(headersBuilder().build())
+
+        when (category) {
+            3 -> request.addHeader("X-Huangguo-Filter", "score")
+            4 -> request.addHeader("X-Huangguo-Filter", "finished")
+        }
+
+        return request.build()
+        }
+
+    override fun searchAnimeParse(response: Response): AnimesPage {
+        val payload = data(response)
+        val items = payload.optJSONArray("items") ?: JSONArray()
+        val path = response.request.url.encodedPath
+        val filter = response.request.header("X-Huangguo-Filter")
+
+        val rankEndpoint = path.endsWith("/recommend") ||
+            path.endsWith("/potential")
+
+        val dramas = (0 until items.length())
+            .mapNotNull { items.optJSONObject(it) }
+            .filter { item ->
+                filter != "finished" || item.optBoolean("is_finished")
+            }
+            .sortedByDescending { item ->
+                if (filter == "score") {
+                    item.optDouble("score", 0.0)
+                } else {
+                    0.0
+                }
+            }
+
+        val pageItems = dramas.map { item ->
+            val normalized = if (rankEndpoint) {
+                JSONObject(item.toString()).apply {
+                    put("id", item.optString("video_id"))
+                }
+            } else {
+                item
+            }
+
+            cardToAnime(normalized)
+        }
+
+        val pagination = payload.optJSONObject("pagination")
+        val page = pagination?.optInt("page", 1) ?: 1
+        val pages = pagination?.optInt("pages", page) ?: page
+
+        return AnimesPage(pageItems, !rankEndpoint && page < pages)
+            }
 
     override fun animeDetailsRequest(anime: SAnime): Request =
         Request.Builder().url(api("/api/videos/${videoId(anime)}"))
@@ -210,5 +296,6 @@ class Huangguo : AnimeHttpSource() {
 
     return result
 }
-    override fun getFilterList(): AnimeFilterList = AnimeFilterList()
+    override fun getFilterList(): AnimeFilterList =
+    AnimeFilterList(HuangguoCategoryFilter())
 }
