@@ -1,1 +1,58 @@
+name: Build Huangguo extension
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'extension/**'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Huangguo source
+        uses: actions/checkout@v4
+        with:
+          path: project
+
+      - name: Checkout Aniyomi extensions build framework (lib 14)
+        uses: actions/checkout@v4
+        with:
+          repository: aniyomiorg/aniyomi-extensions
+          ref: master
+          path: framework
+
+      - name: Place Huangguo module in Aniyomi workspace
+        run: |
+          mkdir -p framework/src/zh/huangguo/src/eu/kanade/tachiyomi/animeextension/zh/huangguo
+          cp project/extension/build.gradle framework/src/zh/huangguo/build.gradle
+          cp project/extension/src/main/java/eu/kanade/tachiyomi/animeextension/zh/huangguo/Huangguo.kt framework/src/zh/huangguo/src/eu/kanade/tachiyomi/animeextension/zh/huangguo/Huangguo.kt
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK (Aniyomi extensions-lib 14)
+        env:
+          CI: 'true'
+          CI_CHUNK_SIZE: '1'
+          CI_CHUNK_NUM: '0'
+        run: ./gradlew -p framework :src:zh:huangguo:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: huangguo-fushi-debug-apk
+          path: framework/src/zh/huangguo/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
