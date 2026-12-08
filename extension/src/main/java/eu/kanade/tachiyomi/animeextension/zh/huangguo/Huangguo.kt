@@ -143,11 +143,12 @@ class Huangguo : AnimeHttpSource() {
         val standard = item.optString("video_url")
         val hevc = item.optString("video_url_hevc")
         if (standard.startsWith("http")) {
-            streams += Video(standard, "HLS")
+            streams += Video(standard, "HLS", standard)
         }
         if (hevc.startsWith("http")) {
-            streams += Video(hevc, "HLS · HEVC")
+            streams += Video(hevc, "HLS · HEVC", hevc)
         }
+
         return streams
     }
 
