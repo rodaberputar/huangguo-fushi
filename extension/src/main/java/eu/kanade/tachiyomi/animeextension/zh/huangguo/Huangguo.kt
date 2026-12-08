@@ -74,16 +74,46 @@ class Huangguo : AnimeHttpSource() {
         val pages = pagination?.optInt("pages", page) ?: page
         return AnimesPage(pageItems, page < pages)
     }
-
+    
     override fun popularAnimeRequest(page: Int): Request =
-        Request.Builder().url(api("/api/videos?page=$page&size=20")).headers(headersBuilder().build()).build()
+        Request.Builder()
+            .url(api("/api/ranks/hot"))
+            .headers(headersBuilder().build())
+            .build()
 
-    override fun popularAnimeParse(response: Response): AnimesPage = listPage(response)
+    override fun popularAnimeParse(response: Response): AnimesPage {
+        val payload = data(response)
+        val items = payload.optJSONArray("items") ?: JSONArray()
+
+        val pageItems = (0 until items.length()).map { index ->
+            val item = items.getJSONObject(index)
+            val normalized = JSONObject(item.toString()).apply {
+                put("id", item.optString("video_id"))
+            }
+            cardToAnime(normalized)
+        }
+
+        return AnimesPage(pageItems, false)
+    }
 
     override fun latestUpdatesRequest(page: Int): Request =
         Request.Builder().url(api("/api/videos?page=$page&size=20")).headers(headersBuilder().build()).build()
+    
+    override fun latestUpdatesParse(response: Response): AnimesPage {
+        val payload = data(response)
+        val items = payload.optJSONArray("items") ?: JSONArray()
 
-    override fun latestUpdatesParse(response: Response): AnimesPage = listPage(response)
+        val sortedItems = (0 until items.length())
+            .map { items.getJSONObject(it) }
+            .sortedByDescending { it.optString("created_at") }
+
+        val pageItems = sortedItems.map { cardToAnime(it) }
+        val pagination = payload.optJSONObject("pagination")
+        val page = pagination?.optInt("page", 1) ?: 1
+        val pages = pagination?.optInt("pages", page) ?: page
+
+        return AnimesPage(pageItems, page < pages)
+    }
 
     override fun searchAnimeRequest(
         page: Int,
