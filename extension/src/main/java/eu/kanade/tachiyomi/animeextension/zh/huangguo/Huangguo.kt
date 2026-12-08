@@ -1,1 +1,155 @@
+package eu.kanade.tachiyomi.animeextension.zh.huangguo
 
+import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
+import eu.kanade.tachiyomi.animesource.model.AnimesPage
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.animesource.model.Video
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import okhttp3.Headers
+import okhttp3.Request
+import okhttp3.Response
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+
+/**
+ * Huangguo short-drama source.
+ *
+ * API contract documented by ChenJyuan/hghub docs/API.md.
+ * Playback URLs are deliberately fetched immediately before playback because auth_key expires.
+ */
+class Huangguo : AnimeHttpSource() {
+
+    override val name = "Huangguo"
+    override val baseUrl = "https://huangguoai.com"
+    override val lang = "zh"
+    override val supportsLatest = true
+
+    private val userAgent =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    override fun headersBuilder(): Headers.Builder = Headers.Builder()
+        .add("User-Agent", userAgent)
+        .add("Accept", "application/json")
+        .add("Referer", "$baseUrl/")
+
+    private fun api(path: String): String = "$baseUrl$path"
+
+    private fun data(response: Response): JSONObject {
+        val root = JSONObject(response.body!!.string())
+        if (root.optInt("status", 1) == 0) {
+            throw Exception(root.optString("msg", "Huangguo API error"))
+        }
+        return root.optJSONObject("data") ?: root
+    }
+
+    private fun videoId(anime: SAnime): String =
+        anime.url.substringAfterLast("/").substringBefore("?")
+
+    private fun cardToAnime(item: JSONObject): SAnime = SAnime.create().apply {
+        title = item.optString("title", "Untitled")
+        url = "/video/${item.optString("id")}/"
+        thumbnail_url = item.optString("cover").takeIf { it.startsWith("http") }
+        description = item.optString("description")
+        genre = item.optJSONArray("tags")?.joinStrings()
+        status = if (item.optBoolean("is_finished")) SAnime.COMPLETED else SAnime.ONGOING
+    }
+
+    private fun JSONArray.joinStrings(): String =
+        (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
+            .joinToString(", ")
+
+    private fun listPage(response: Response): AnimesPage {
+        val payload = data(response)
+        val items = payload.optJSONArray("items") ?: JSONArray()
+        val pageItems = (0 until items.length()).map { cardToAnime(items.getJSONObject(it)) }
+        val pagination = payload.optJSONObject("pagination")
+        val page = pagination?.optInt("page", 1) ?: 1
+        val pages = pagination?.optInt("pages", page) ?: page
+        return AnimesPage(pageItems, page < pages)
+    }
+
+    override fun popularAnimeRequest(page: Int): Request =
+        Request.Builder().url(api("/api/videos?page=$page&size=20")).headers(headersBuilder().build()).build()
+
+    override fun popularAnimeParse(response: Response): AnimesPage = listPage(response)
+
+    override fun latestUpdatesRequest(page: Int): Request =
+        Request.Builder().url(api("/api/videos?page=$page&size=20")).headers(headersBuilder().build()).build()
+
+    override fun latestUpdatesParse(response: Response): AnimesPage = listPage(response)
+
+    override fun searchAnimeRequest(
+        page: Int,
+        query: String,
+        filters: AnimeFilterList,
+    ): Request {
+        val q = URLEncoder.encode(query, "UTF-8")
+        return Request.Builder().url(api("/api/search?q=$q&page=$page&size=20"))
+            .headers(headersBuilder().build()).build()
+    }
+
+    override fun searchAnimeParse(response: Response): AnimesPage = listPage(response)
+
+    override fun animeDetailsRequest(anime: SAnime): Request =
+        Request.Builder().url(api("/api/videos/${videoId(anime)}"))
+            .headers(headersBuilder().build()).build()
+
+    override fun animeDetailsParse(response: Response): SAnime {
+        val item = data(response)
+        return SAnime.create().apply {
+            title = item.optString("title", "Untitled")
+            url = "/video/${item.optString("id")}/"
+            thumbnail_url = item.optString("cover").takeIf { it.startsWith("http") }
+            description = item.optString("description")
+            genre = item.optJSONArray("tags")?.joinStrings()
+            status = if (item.optBoolean("is_finished")) SAnime.COMPLETED else SAnime.ONGOING
+        }
+    }
+
+    override fun episodeListRequest(anime: SAnime): Request =
+        Request.Builder().url(api("/api/videos/${videoId(anime)}"))
+            .headers(headersBuilder().build()).build()
+
+    override fun episodeListParse(response: Response): List<SEpisode> {
+        val item = data(response)
+        val id = item.optString("id")
+        val episodes = item.optJSONArray("episodes") ?: JSONArray()
+        return (0 until episodes.length()).map { index ->
+            val ep = episodes.getJSONObject(index)
+            SEpisode.create().apply {
+                name = ep.optString("title").ifBlank { "Episode ${ep.optInt("ep_num", index + 1)}" }
+                episode_number = ep.optDouble("ep_num", (index + 1).toDouble()).toFloat()
+                url = "$id/${ep.optInt("ep_num", index + 1)}"
+                date_upload = 0L
+            }
+        }.reversed()
+    }
+
+    override fun videoListRequest(episode: SEpisode): Request {
+        val id = episode.url.substringBefore("/")
+        val ep = episode.url.substringAfter("/", "1")
+        return Request.Builder()
+            .url(api("/api/videos/$id/play?ep=$ep&page_texts=0"))
+            .headers(headersBuilder().build())
+            .build()
+    }
+
+    override fun videoListParse(response: Response): List<Video> {
+        val item = data(response)
+        val streams = mutableListOf<Video>()
+        val standard = item.optString("video_url")
+        val hevc = item.optString("video_url_hevc")
+        if (standard.startsWith("http")) {
+            streams += Video(standard, "HLS")
+        }
+        if (hevc.startsWith("http")) {
+            streams += Video(hevc, "HLS · HEVC")
+        }
+        return streams
+    }
+
+    override fun getFilterList(): AnimeFilterList = AnimeFilterList()
+}
