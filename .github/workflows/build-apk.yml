@@ -46,6 +46,20 @@ jobs:
           p.write_text(s.replace(old, new, 1))
           PY
 
+      - name: Fix Injekt dependency
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("framework/gradle/libs.versions.toml")
+          s = p.read_text()
+          old = 'injekt-core = { module = "com.github.inorichi.injekt:injekt-core", version = "65b0440" }'
+          new = 'injekt-core = { module = "uy.kohesive.injekt:injekt-core", version = "1.16.1" }'
+          if old not in s:
+              raise SystemExit("Expected Injekt dependency declaration was not found")
+          p.write_text(s.replace(old, new, 1))
+          print("Injekt dependency successfully patched")
+          PY
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
