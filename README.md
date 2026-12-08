@@ -1,42 +1,58 @@
-# Huangguo for Fushi — source package (prototype)
 
-This is the **source package**, not a prebuilt APK. It targets the Aniyomi video-extension ecosystem used by Fushi and is intended to be added to an Aniyomi extensions build workspace.
+# Huangguo Fushi
 
-## Important status
+A video extension for **Fushi 3.4.2**, providing access to the Huangguo drama catalogue.
 
-- Fushi's current documentation says video extensions use Aniyomi APKs built with `extensions-lib` 14–17.
-- The API implementation is based on the public HGhub Huangguo API notes (retrieved 2026-12-08).
-- **Live-site availability has not been verified from this package.** Some newer third-party projects report that the old `huangguoai.com` endpoint can return 502 and may have moved. If the endpoint has changed, update `BASE_URL` and the endpoint contract in `Huangguo.kt`.
-- This package has **not yet been compiled against the exact Fushi/An `extensions-lib 14` toolchain**, and no APK is included. Treat it as an initial integration package, not a tested release.
+## Features
 
-## Included features
+- Popular dramas using Huangguo's Hot ranking.
+- Latest dramas sorted by publication time.
+- Drama detail pages.
+- Episode lists.
+- Video playback through Fushi's built-in player.
+- Cover thumbnails decrypted through a Cloudflare Worker proxy.
 
-- Home feed (`/api/videos`)
-- Search (`/api/search?q=...`)
-- Video detail and episode list (`/api/videos/{id}`)
-- Fresh episode playback URL (`/api/videos/{id}/play?ep=...`)
-- HLS URL passed through to the built-in player
-- Required User-Agent, Referer and JSON Accept headers
-- Edge-request envelope helper (for endpoints routed through `/api/edge/request`)
+## Requirements
 
-## Build integration
+- Fushi 3.4.2 or a compatible build.
+- Internet connection.
+- The cover proxy Worker must remain available for cover images.
 
-The `extension/` directory is an extension module skeleton. Copy it into a compatible Aniyomi extensions workspace and follow that workspace's build instructions. The upstream extension build system supplies `common.gradle`, `extensions-lib`, Android Gradle Plugin and signing configuration; those are deliberately not vendored here.
+## Cover Image Proxy
 
-For the first build, verify the source class against the exact `extensions-lib 14` API used by your Fushi installation. If the build reports a constructor/signature mismatch, adjust the adapter layer only; the API client is kept separate.
+The extension uses this Cloudflare Worker to retrieve and decrypt Huangguo cover images:
 
-## Install in Fushi after a successful build
+https://huangguo-cover.filateri223.workers.dev/
 
-1. Build the extension APK from a compatible workspace.
-2. In Fushi: Browse → Sources → Extensions → Video → Import local APK.
-3. Trust the signer if prompted.
-4. Open Sources → Video → Huangguo.
+If the Worker address changes, update the URL in the extension source and rebuild the APK.
 
-## API references
+## Build
 
-- HGhub API notes: https://github.com/ChenJyuan/hghub/blob/main/docs/API.md
-- Fushi extension compatibility FAQ: https://fushi.moe/faq/mihon.en
+1. Open the **Actions** tab.
+2. Select the extension build workflow.
+3. Run the workflow or use the latest successful build.
+4. Download the `huangguo-fushi-debug-apk` artifact.
+5. Extract the APK from the downloaded ZIP.
 
-## No login credentials included
+## Install in Fushi
 
-The extension uses public catalogue/play endpoints. Do not add account credentials or tokens to source code.
+1. Download and extract the APK.
+2. Open Fushi's extension/source import option.
+3. Select the APK and complete installation.
+4. Open Video Sources and select **Huangguo Fushi**.
+
+## Stable Release
+
+The first stable version is tracked as **v1.0.0**.
+
+Check the [Releases](https://github.com/rodaberputar/huangguo-fushi/releases) page for published APK assets.
+
+## API Reference
+
+The extension uses the Huangguo API documented by the HGhub project:
+
+https://github.com/ChenJyuan/hghub/blob/main/docs/API.md
+
+## Disclaimer
+
+This is an independent, community-made extension and is not affiliated with or endorsed by Huangguo or Fushi. Availability of the upstream service and video sources may change at any time.
