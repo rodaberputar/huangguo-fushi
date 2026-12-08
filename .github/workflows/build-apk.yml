@@ -20,7 +20,7 @@ jobs:
         with:
           path: project
 
-      - name: Checkout Aniyomi extensions build framework (lib 14)
+      - name: Checkout Aniyomi extensions build framework
         uses: actions/checkout@v4
         with:
           repository: aniyomiorg/aniyomi-extensions
@@ -33,6 +33,19 @@ jobs:
           cp project/extension/build.gradle framework/src/zh/huangguo/build.gradle
           cp project/extension/src/main/java/eu/kanade/tachiyomi/animeextension/zh/huangguo/Huangguo.kt framework/src/zh/huangguo/src/eu/kanade/tachiyomi/animeextension/zh/huangguo/Huangguo.kt
 
+      - name: Register only Huangguo module
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("framework/settings.gradle.kts")
+          s = p.read_text()
+          old = "    loadAllIndividualExtensions()\n"
+          new = '    loadIndividualExtension("zh", "huangguo")\n'
+          if old not in s:
+              raise SystemExit("Could not find expected module-loading line in settings.gradle.kts")
+          p.write_text(s.replace(old, new, 1))
+          PY
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -44,11 +57,9 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Build debug APK (Aniyomi extensions-lib 14)
+      - name: Build debug APK
         env:
-          CI: 'true'
-          CI_CHUNK_SIZE: '1'
-          CI_CHUNK_NUM: '0'
+          CI: 'false'
         run: gradle -p framework :src:zh:huangguo:assembleDebug
 
       - name: Upload APK
