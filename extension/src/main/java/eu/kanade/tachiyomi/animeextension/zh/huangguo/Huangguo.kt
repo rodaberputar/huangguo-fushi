@@ -55,7 +55,7 @@ class Huangguo : AnimeHttpSource() {
     private fun cardToAnime(item: JSONObject): SAnime = SAnime.create().apply {
         title = item.optString("title", "Untitled")
         url = "/video/${item.optString("id")}/"
-        thumbnail_url = item.optString("cover").takeIf { it.startsWith("http") }
+        thumbnail_url = coverUrl(item.optString("cover"))
         description = item.optString("description")
         genre = item.optJSONArray("tags")?.joinStrings()
         status = if (item.optBoolean("is_finished")) SAnime.COMPLETED else SAnime.ONGOING
@@ -106,13 +106,20 @@ class Huangguo : AnimeHttpSource() {
         return SAnime.create().apply {
             title = item.optString("title", "Untitled")
             url = "/video/${item.optString("id")}/"
-            thumbnail_url = item.optString("cover").takeIf { it.startsWith("http") }
+            thumbnail_url = coverUrl(item.optString("cover"))
             description = item.optString("description")
             genre = item.optJSONArray("tags")?.joinStrings()
             status = if (item.optBoolean("is_finished")) SAnime.COMPLETED else SAnime.ONGOING
         }
     }
 
+    private fun coverUrl(url: String): String {
+        if (!url.startsWith("https://")) return ""
+
+        val encodedUrl = java.net.URLEncoder.encode(url, "UTF-8")
+        return "https://huangguo-cover.filateri223.workers.dev/?url=$encodedUrl"
+    }
+    
     override fun episodeListRequest(anime: SAnime): Request =
         Request.Builder().url(api("/api/videos/${videoId(anime)}"))
             .headers(headersBuilder().build()).build()
