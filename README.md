@@ -22,7 +22,7 @@ A video extension for **Fushi 3.4.2**, providing access to the Huangguo drama ca
 
 The extension uses this Cloudflare Worker to retrieve and decrypt Huangguo cover images:
 
-https://huangguo-cover.***********.workers.dev/
+(Im using free worker from cloudflare, so you can make one by yourself)
 
 If the Worker address changes, update the URL in the extension source and rebuild the APK.
 
