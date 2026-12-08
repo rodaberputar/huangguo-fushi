@@ -9,8 +9,8 @@ import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import okhttp3.Headers
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.MediaType
-import okhttp3.RequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -136,9 +136,8 @@ class Huangguo : AnimeHttpSource() {
     val id = episode.url.substringBefore("/")
     val ep = episode.url.substringAfter("/", "1")
 
-    val body = RequestBody.create(
-        MediaType.parse("application/json; charset=utf-8"),
-        "{}"
+    val body = "{}".toRequestBody(
+        "application/json; charset=utf-8".toMediaType()
     )
 
     return Request.Builder()
