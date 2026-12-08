@@ -9,6 +9,8 @@ import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import okhttp3.Headers
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.MediaType
+import okhttp3.RequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -46,7 +48,9 @@ class Huangguo : AnimeHttpSource() {
     }
 
     private fun videoId(anime: SAnime): String =
-        anime.url.substringAfterLast("/").substringBefore("?")
+    anime.url.trimEnd('/')
+        .substringAfterLast("/")
+        .substringBefore("?")
 
     private fun cardToAnime(item: JSONObject): SAnime = SAnime.create().apply {
         title = item.optString("title", "Untitled")
@@ -129,28 +133,46 @@ class Huangguo : AnimeHttpSource() {
     }
 
     override fun videoListRequest(episode: SEpisode): Request {
-        val id = episode.url.substringBefore("/")
-        val ep = episode.url.substringAfter("/", "1")
-        return Request.Builder()
-            .url(api("/api/videos/$id/play?ep=$ep&page_texts=0"))
-            .headers(headersBuilder().build())
-            .build()
-    }
+    val id = episode.url.substringBefore("/")
+    val ep = episode.url.substringAfter("/", "1")
+
+    val body = RequestBody.create(
+        MediaType.parse("application/json; charset=utf-8"),
+        "{}"
+    )
+
+    return Request.Builder()
+        .url(api("/api/videos/$id/episodes/$ep/playback"))
+        .post(body)
+        .headers(
+            headersBuilder()
+                .add("Content-Type", "application/json")
+                .build()
+        )
+        .build()
+}
 
     override fun videoListParse(response: Response): List<Video> {
-        val item = data(response)
-        val streams = mutableListOf<Video>()
-        val standard = item.optString("video_url")
-        val hevc = item.optString("video_url_hevc")
-        if (standard.startsWith("http")) {
-            streams += Video(standard, "HLS", standard)
-        }
-        if (hevc.startsWith("http")) {
-            streams += Video(hevc, "HLS · HEVC", hevc)
-        }
+    val item = data(response)
+    val streams = item.optJSONObject("streams")
 
-        return streams
+    val standard = item.optString("video_url")
+        .ifBlank { streams?.optString("main").orEmpty() }
+
+    val hevc = item.optString("video_url_hevc")
+        .ifBlank { streams?.optString("hevc").orEmpty() }
+
+    val result = mutableListOf<Video>()
+
+    if (standard.startsWith("http")) {
+        result += Video(standard, "HLS", standard)
     }
 
+    if (hevc.startsWith("http")) {
+        result += Video(hevc, "HLS · HEVC", hevc)
+    }
+
+    return result
+}
     override fun getFilterList(): AnimeFilterList = AnimeFilterList()
 }
