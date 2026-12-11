@@ -1,7 +1,8 @@
 ext {
     extName = 'Huangguo'
     extClass = '.Huangguo'
-    extVersionCode = 1
+    // Keep versionCode increasing across every GitHub Actions build.
+    extVersionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInteger() ?: 1
     isNsfw = true
 }
 
