@@ -41,8 +41,8 @@ jobs:
           from pathlib import Path
           p = Path("framework/settings.gradle.kts")
           s = p.read_text()
-          old = "    loadAllIndividualExtensions()\\n"
-          new = '    loadIndividualExtension("zh", "huangguo")\\n'
+          old = "    loadAllIndividualExtensions()\n"
+          new = '    loadIndividualExtension("zh", "huangguo")\n'
           if old not in s:
               raise SystemExit("Could not find expected module-loading line in settings.gradle.kts")
           p.write_text(s.replace(old, new, 1))
