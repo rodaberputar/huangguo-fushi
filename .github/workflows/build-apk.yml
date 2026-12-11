@@ -105,7 +105,7 @@ jobs:
           retention-days: 14
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -118,6 +118,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: Huangguo Fushi ${{ github.ref_name }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
+          name: ${{ github.ref_type == 'tag' && format('Huangguo Fushi {0}', github.ref_name) || 'Huangguo Fushi Latest' }}
           generate_release_notes: true
-          files: release-apk/Huangguo.Fushi.${{ github.ref_name }}.apk
+          prerelease: ${{ github.ref_type != 'tag' }}
+          overwrite_files: true
+          files: release-apk/Huangguo.Fushi.${{ github.ref_type == 'tag' && github.ref_name || 'development' }}.apk
