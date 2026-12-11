@@ -1,4 +1,3 @@
-
 # Huangguo Fushi
 
 A video extension for **Fushi 3.4.2**, providing access to the Huangguo drama catalogue.
@@ -7,45 +6,50 @@ A video extension for **Fushi 3.4.2**, providing access to the Huangguo drama ca
 
 - Popular dramas using Huangguo's Hot ranking.
 - Latest dramas sorted by publication time.
-- Drama detail pages.
-- Episode lists.
+- Drama detail pages and episode lists.
 - Video playback through Fushi's built-in player.
-- Cover thumbnails decrypted through a Cloudflare Worker proxy.
+- Cover thumbnails retrieved and decrypted through the Huangguo Cover Cloudflare Worker proxy.
 
 ## Requirements
 
 - Fushi 3.4.2 or a compatible build.
 - Internet connection.
-- The cover proxy Worker must remain available for cover images.
+- The Huangguo Cover Worker must remain available for cover images.
 
 ## Cover Image Proxy
 
-The extension uses this Cloudflare Worker to retrieve and decrypt Huangguo cover images:
+The extension uses the project's Cloudflare Worker to retrieve and decrypt Huangguo cover images. The Worker is maintained separately from this repository.
 
-(Im using free worker from cloudflare, so you can make one by yourself)
+If the Worker address changes, update the proxy URL in the extension source and rebuild the APK.
 
-If the Worker address changes, update the URL in the extension source and rebuild the APK.
+## Install
+
+1. Download **Huangguo.Fushi.<version>.apk** from the [Releases](https://github.com/rodaberputar/huangguo-fushi/releases) page.
+2. Open Fushi's extension/source import option.
+3. Select the downloaded APK and complete installation.
+4. Open Video Sources and select **Huangguo Fushi**.
 
 ## Build
 
+The GitHub Actions workflow builds the extension automatically when extension source or the workflow changes on `main`.
+
+For a versioned release, push a tag matching `v*` (for example, `v1.0.1`). The workflow builds the APK, names it `Huangguo.Fushi.<tag>.apk`, and attaches it to the corresponding GitHub Release.
+
+To run a development build manually:
+
 1. Open the **Actions** tab.
-2. Select the extension build workflow.
-3. Run the workflow or use the latest successful build.
+2. Select **Build Huangguo extension**.
+3. Choose **Run workflow**.
 4. Download the `huangguo-fushi-debug-apk` artifact.
-5. Extract the APK from the downloaded ZIP.
 
-## Install in Fushi
+Development artifacts are temporary and are not the stable release download.
 
-1. Download and extract the APK.
-2. Open Fushi's extension/source import option.
-3. Select the APK and complete installation.
-4. Open Video Sources and select **Huangguo Fushi**.
+## Stable Releases
 
-## Stable Release
+- Current release: **v1.0.0**
+- Next release: **v1.0.1** (cover proxy update)
 
-The first stable version is tracked as **v1.0.0**.
-
-Check the [Releases](https://github.com/rodaberputar/huangguo-fushi/releases) page for published APK assets.
+Get the latest APK from [GitHub Releases](https://github.com/rodaberputar/huangguo-fushi/releases).
 
 ## API Reference
 
