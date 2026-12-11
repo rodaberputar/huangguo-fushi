@@ -41,8 +41,8 @@ jobs:
           from pathlib import Path
           p = Path("framework/settings.gradle.kts")
           s = p.read_text()
-          old = "    loadAllIndividualExtensions()\n"
-          new = '    loadIndividualExtension("zh", "huangguo")\n'
+          old = "    loadAllIndividualExtensions()\\n"
+          new = '    loadIndividualExtension("zh", "huangguo")\\n'
           if old not in s:
               raise SystemExit("Could not find expected module-loading line in settings.gradle.kts")
           p.write_text(s.replace(old, new, 1))
@@ -66,6 +66,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Install persistent Android debug signing key
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            echo "::error::Missing repository secret ANDROID_DEBUG_KEYSTORE_BASE64"
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
 
       - name: Install Gradle 8.5
         uses: gradle/actions/setup-gradle@v4
