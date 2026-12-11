@@ -4,12 +4,14 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags:
+      - 'v*'
     paths:
       - 'extension/**'
       - '.github/workflows/build-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -39,8 +41,8 @@ jobs:
           from pathlib import Path
           p = Path("framework/settings.gradle.kts")
           s = p.read_text()
-          old = "    loadAllIndividualExtensions()\n"
-          new = '    loadIndividualExtension("zh", "huangguo")\n'
+          old = "    loadAllIndividualExtensions()\\n"
+          new = '    loadIndividualExtension("zh", "huangguo")\\n'
           if old not in s:
               raise SystemExit("Could not find expected module-loading line in settings.gradle.kts")
           p.write_text(s.replace(old, new, 1))
@@ -57,7 +59,6 @@ jobs:
           if old not in s:
               raise SystemExit("Expected Injekt dependency declaration was not found")
           p.write_text(s.replace(old, new, 1))
-          print("Injekt dependency successfully patched")
           PY
 
       - name: Set up JDK 17
@@ -76,11 +77,35 @@ jobs:
           CI: 'false'
         run: gradle -p framework :src:zh:huangguo:assembleDebug
 
-      - name: Upload APK
+      - name: Prepare release APK filename
+        run: |
+          mkdir -p release-apk
+          VERSION="${GITHUB_REF_NAME}"
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then VERSION="development"; fi
+          cp framework/src/zh/huangguo/build/outputs/apk/debug/*.apk "release-apk/Huangguo.Fushi.${VERSION}.apk"
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: huangguo-fushi-debug-apk
-          path: framework/src/zh/huangguo/build/outputs/apk/debug/*.apk
+          path: release-apk/*.apk
           if-no-files-found: error
           retention-days: 14
-          
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built APK
+        uses: actions/download-artifact@v4
+        with:
+          name: huangguo-fushi-debug-apk
+          path: release-apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Huangguo Fushi ${{ github.ref_name }}
+          generate_release_notes: true
+          files: release-apk/Huangguo.Fushi.${{ github.ref_name }}.apk
