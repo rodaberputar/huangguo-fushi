@@ -111,23 +111,27 @@ class Huangguo : AnimeHttpSource() {
     }
 
     override fun latestUpdatesRequest(page: Int): Request =
-        Request.Builder().url(api("/api/videos?page=$page&size=20")).headers(headersBuilder().build()).build()
+    Request.Builder()
+        .url(api("/api/home/latest?page=$page"))
+        .headers(headersBuilder().build())
+        .build()
     
     override fun latestUpdatesParse(response: Response): AnimesPage {
         val payload = data(response)
         val items = payload.optJSONArray("items") ?: JSONArray()
 
-        val sortedItems = (0 until items.length())
-            .map { items.getJSONObject(it) }
-            .sortedByDescending { it.optString("created_at") }
+        val pageItems = (0 until items.length())
+        .mapNotNull { items.optJSONObject(it) }
+        .map { cardToAnime(it) }
 
-        val pageItems = sortedItems.map { cardToAnime(it) }
-        val pagination = payload.optJSONObject("pagination")
-        val page = pagination?.optInt("page", 1) ?: 1
-        val pages = pagination?.optInt("pages", page) ?: page
+        val page = payload.optInt("page", 1)
+        val size = payload.optInt("size", 20)
+        val total = payload.optInt("total", 0)
 
-        return AnimesPage(pageItems, page < pages)
-    }
+        val hasNextPage = page * size < total
+
+        return AnimesPage(pageItems, hasNextPage)
+}
 
     override fun searchAnimeRequest(
         page: Int,
