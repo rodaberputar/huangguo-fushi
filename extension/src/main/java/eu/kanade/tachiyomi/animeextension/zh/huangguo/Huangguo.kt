@@ -229,13 +229,17 @@ class Huangguo : AnimeHttpSource() {
         }
     }
 
-    private fun coverUrl(url: String): String {
-        if (!url.startsWith("https://")) return ""
-
-        val encodedUrl = java.net.URLEncoder.encode(url, "UTF-8")
-        return "https://huangguo-cover.filateri223.workers.dev/?url=$encodedUrl"
+   private fun coverUrl(url: String): String {
+    val imageUrl = when {
+        url.startsWith("https://") -> url
+        url.startsWith("/") -> "https://pic.hfdqcn.cn$url"
+        else -> return ""
     }
-    
+
+    val encodedUrl = URLEncoder.encode(imageUrl, "UTF-8")
+
+    return "https://huangguo-cover.filateri223.workers.dev/?url=$encodedUrl"
+    }
     override fun episodeListRequest(anime: SAnime): Request =
         Request.Builder().url(api("/api/videos/${videoId(anime)}"))
             .headers(headersBuilder().build()).build()
@@ -272,7 +276,7 @@ class Huangguo : AnimeHttpSource() {
                 .build()
         )
         .build()
-}
+    }
 
     override fun videoListParse(response: Response): List<Video> {
     val item = data(response)
@@ -295,7 +299,7 @@ class Huangguo : AnimeHttpSource() {
     }
 
     return result
-}
+    }
     override fun getFilterList(): AnimeFilterList =
     AnimeFilterList(HuangguoCategoryFilter())
 }
