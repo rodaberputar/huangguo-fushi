@@ -341,3 +341,5 @@ class Huangguo : AnimeHttpSource() {
     override fun getFilterList(): AnimeFilterList =
         AnimeFilterList(HuangguoCategoryFilter())
 }
+
+// Rebuild trigger: rebuild the latest source for Fushi installation testing.
